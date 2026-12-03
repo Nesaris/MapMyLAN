@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.7.2",
+    "date": "2026-12-04",
+    "points": [
+      "Image : instantané Debian du 3 décembre, et tout le système remis au niveau de cette date (failles de CUPS, zlib et zstd corrigées)."
+    ]
+  },
+  {
     "version": "2.7.1",
     "date": "2026-11-27",
     "points": [

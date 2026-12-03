@@ -11,12 +11,14 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/
 
 # Les outils du balayage (ceux de la 1.4.1), pris dans un instantané daté de
 # Debian : la même date redonne exactement les mêmes paquets, signatures
-# vérifiées par apt. Changer la date est un geste explicite de mise à jour.
-ARG DEBIAN_INSTANTANE=20261120T000000Z
+# vérifiées par apt. Changer la date est un geste explicite de mise à jour ;
+# tout le système est alors remis au niveau de cette même date.
+ARG DEBIAN_INSTANTANE=20261203T000000Z
 RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/%s bookworm main\ndeb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/%s bookworm-security main\n' \
       "$DEBIAN_INSTANTANE" "$DEBIAN_INSTANTANE" > /etc/apt/sources.list \
  && rm -f /etc/apt/sources.list.d/debian.sources \
  && apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
       ca-certificates nmap arp-scan iputils-ping openssh-client avahi-utils samba-common-bin snmp iproute2 \
  && rm -rf /var/lib/apt/lists/* \
