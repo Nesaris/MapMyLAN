@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.9.0",
+    "date": "2026-12-04",
+    "points": [
+      "Carte en mode « Automatique » (recommandé, par défaut) : le cœur du réseau en haut, puis une zone par VLAN avec son nom et sa couleur ; le reste rangé par sous-réseau. Les zones se posent et se tiennent à jour seules.",
+      "« Garder en libre » enregistre ces zones et ces places pour les retoucher à la main."
+    ]
+  },
+  {
     "version": "2.8.0",
     "date": "2026-12-04",
     "points": [

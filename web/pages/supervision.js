@@ -96,13 +96,15 @@ export function pageCarte(p) {
   // L'agencement vit ici plutôt que dans la carte elle-même : c'est un choix
   // de VUE, au même titre que carte / tableau / trafic, et il se prend donc au
   // même endroit. Le choix reste dans ce navigateur.
-  let agencement = 'libre';
-  try { agencement = localStorage.getItem('mapmylan_agencement') === 'arbre' ? 'arbre' : 'libre'; } catch { /* libre par défaut */ }
+  // Automatique par défaut (recommandé) : les zones par VLAN se posent seules.
+  let agencement = 'auto';
+  try { const v = localStorage.getItem('mapmylan_agencement'); if (v === 'arbre' || v === 'libre') agencement = v; } catch { /* automatique par défaut */ }
   // Libre ou arborescence, et Reconstruire, vivent dans la barre d'outils de
   // la carte : l'en-tête ne garde que le choix de la vue.
   const vuesAgencement = h('span', { class: 'contenu agencement' });
   const carteTopo = carteTopologie(p, { agencement, surAgencement: m => choisir(m), choixAgencement: vuesAgencement });
   const peindreVues = () => remplir(vuesAgencement, vues([
+    { libelle: t('agencement.auto'), icone: 'zones', on: agencement === 'auto', onclick: () => choisir('auto'), titre: t('agencement.autoHint') },
     { libelle: t('agencement.free'), icone: 'libre', on: agencement === 'libre', onclick: () => choisir('libre') },
     { libelle: t('agencement.tree'), icone: 'arbre', on: agencement === 'arbre', onclick: () => choisir('arbre') },
   ]));

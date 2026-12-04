@@ -274,6 +274,8 @@ const DICT = {
     'view.vlan': 'VLAN',
 
     // Les deux agencements de la carte, choisis à côté des onglets de vue.
+    'agencement.auto': 'Automatique',
+    'agencement.autoHint': 'Recommandé : une zone par VLAN, posée et tenue à jour toute seule',
     'agencement.free': 'Libre',
     'agencement.tree': 'Arborescence',
 
@@ -784,6 +786,8 @@ const DICT = {
     'view.table': 'Table',
     'view.vlan': 'VLANs',
 
+    'agencement.auto': 'Automatic',
+    'agencement.autoHint': 'Recommended: one zone per VLAN, placed and kept up to date on its own',
     'agencement.free': 'Free',
     'agencement.tree': 'Tree',
 

@@ -18,6 +18,7 @@ import { toast, confirmer, feuille } from '/socle/compte.js';
 import { h, s, ic, remplir } from '../dom.js';
 import { E, api, rafraichirAppareils, rafraichirTopologie, lancerBalayage, choisirAppareil } from '../etat.js';
 import { disposerEnArbre, courbeArbre, PAS_COLONNE } from '../lib/topologie-arbre.js';
+import { disposerParZones } from '../lib/topologie-auto.js';
 import { silhouette } from './silhouettes.js';
 import { glypheArbre, natureArbre, bandeRadio } from './glyphes-arbre.js';
 
@@ -80,8 +81,8 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
   let libres = {};
   let pan = { x: 0, y: 0 }, zoom = 1, H = H_DEFAUT;
   let typeLiaison = 'ethernet';
-  let mode = agencement || 'libre';
-  let arbre = null;
+  let mode = agencement || 'auto';
+  let arbre = null, auto = null;
   let glisse = null;          // { id, bouge } — un appareil déplacé
   let tire = null;            // identifiant de l'appareil d'où part une liaison
   let zoneGlissee = null, zoneRetaillee = null, panDepart = null;
@@ -91,7 +92,7 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
   let plan = lireLocal('mapmylan_plan');
   let planOpacite = (() => { const v = Number(lireLocal('mapmylan_plan_opacite')); return Number.isFinite(v) && v > 0 ? v : 55; })();
 
-  const positions = () => (arbre ? arbre.positions : libres);
+  const positions = () => (arbre ? arbre.positions : auto ? auto.positions : libres);
 
   const monde = s('g');
   const couches = { plan: s('g'), zones: s('g'), attaches: s('g'), liens: s('g'), apercu: s('g'), noeuds: s('g') };
@@ -107,12 +108,16 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
   const info = h('span', { class: 'poinfo cache-m' });
   const outilsPlan = h('span', { class: 'contenu cache-m' });
   const selAgencement = h('select', { class: 'po-choix', 'aria-label': 'Agencement' },
-    h('option', { value: 'libre' }, 'libre'), h('option', { value: 'arbre' }, 'arborescence'));
+    h('option', { value: 'auto' }, 'automatique'), h('option', { value: 'libre' }, 'libre'), h('option', { value: 'arbre' }, 'arborescence'));
   const selLiaison = h('select', { class: 'po-choix', 'aria-label': 'Liaison' }, TYPES_LIAISON.map(([v, l]) => h('option', { value: v }, l)));
   selLiaison.addEventListener('change', () => { typeLiaison = selLiaison.value; });
   selAgencement.addEventListener('change', () => changerMode(selAgencement.value));
 
   const arret = fn => ev => { ev.stopPropagation(); fn(ev); };
+  // En automatique, les zones se posent seules ; « Garder en libre » les écrit
+  // (zones et places) pour les retoucher à la main.
+  const boutonZone = h('button', { class: 'po cache-s', type: 'button', onclick: arret(() => nouvelleZone()) }, '+ Zone');
+  const boutonFiger = h('button', { class: 'po cache-s', type: 'button', title: 'Enregistre ces zones et ces places, puis passe en libre pour les retoucher', onclick: arret(() => figer()) }, 'Garder en libre');
   const outils = h('div', { class: 'planoutils' },
     h('button', { class: 'po', type: 'button', onclick: arret(() => api.post('/api/topology/auto-build').then(rafraichirTopologie).catch(e => toast(e.message, true))) }, 'Reconstruire'),
     h('button', { class: 'po', type: 'button', onclick: arret(() => ajusterVue()) }, 'Recentrer'),
@@ -120,7 +125,7 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
     surAgencement ? (choixAgencement || null) : h('span', { class: 'po fixe' }, 'Agencement', selAgencement),
     h('span', { class: 'po fixe cache-s' }, 'Liaison', selLiaison),
     h('button', { class: 'po cache-s', type: 'button', onclick: arret(() => ajouterAppareil()) }, '+ Appareil'),
-    h('button', { class: 'po cache-s', type: 'button', onclick: arret(() => nouvelleZone()) }, '+ Zone'),
+    boutonZone, boutonFiger,
     fichier, outilsPlan,
     h('button', { class: 'po seul-s', type: 'button', 'aria-label': 'Outils de la carte', onclick: arret(() => feuille('Carte', [
       { texte: '+ Appareil', agir: ajouterAppareil },
@@ -152,6 +157,7 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
   // Passer en arborescence n'écrase JAMAIS les positions enregistrées : elles
   // restent dans `libres` et reviennent intactes au retour.
   function calculerArbre() {
+    auto = mode === 'auto' ? disposerParZones(E.devices, E.vlans || []) : null;
     arbre = mode === 'arbre'
       ? disposerEnArbre(E.devices.map(d => ({
         ...d,
@@ -178,7 +184,7 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
     mode = m;
     selAgencement.value = m;
     calculerArbre();
-    info.textContent = mode === 'arbre' ? 'places calculées' : 'glisser pour déplacer';
+    peindreInfo();
     tout();
     // Les deux agencements n'occupent pas la même emprise : sans recadrage, on
     // bascule en arborescence et on se retrouve devant un coin vide.
@@ -257,7 +263,13 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
     mesurer();
     ajusterVue();
   }
+  function peindreInfo() {
+    info.textContent = mode === 'arbre' ? 'places calculées' : mode === 'auto' ? 'zones par VLAN, posées seules' : 'glisser pour déplacer';
+    boutonZone.hidden = mode !== 'libre';
+    boutonFiger.hidden = mode !== 'auto';
+  }
   function ajusterVue() {
+    if (auto && auto.zones.length) return cadrerSur(auto.zones);
     const pts = Object.values(positions());
     if (!pts.length) { zoom = 1; pan = { x: 0, y: 0 }; transformer(); return; }
     const margeX = 170, margeHaut = 100, margeBas = 245;
@@ -274,6 +286,18 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
     zoom = k;
     pan = { x: k * (W / 2 - cx), y: k * (H / 2 - cy) + (H * partBarre) / 2 };
+    transformer();
+  }
+
+  // L'emprise des zones automatiques, entières, nom compris.
+  function cadrerSur(zones) {
+    const minX = Math.min(...zones.map(z => z.x)) - 40, maxX = Math.max(...zones.map(z => z.x + z.width)) + 40;
+    const minY = Math.min(...zones.map(z => z.y)) - 40, maxY = Math.max(...zones.map(z => z.y + z.height)) + 40;
+    const cadre = conteneur.getBoundingClientRect();
+    const partBarre = cadre.height > 0 ? Math.min(0.35, outils.offsetHeight / cadre.height) : 0;
+    const k = Math.max(ZOOM_MIN, Math.min(2.6, Math.min(W / (maxX - minX), (H * (1 - partBarre)) / (maxY - minY))));
+    zoom = k;
+    pan = { x: k * (W / 2 - (minX + maxX) / 2), y: k * (H / 2 - (minY + maxY) / 2) + (H * partBarre) / 2 };
     transformer();
   }
 
@@ -348,7 +372,7 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
     if (voulue > naturelle) { cadre.style.height = `${voulue}px`; hauteurPosee = voulue; } else hauteurPosee = 0;
     mesurer();
   }
-  const ro = new ResizeObserver(() => { cadrerArbre(); mesurer(); cadrerUneFois(); if (arbre) ajusterVue(); });
+  const ro = new ResizeObserver(() => { cadrerArbre(); mesurer(); cadrerUneFois(); if (arbre || auto) ajusterVue(); });
   ro.observe(conteneur);
   p.au(() => ro.disconnect());
 
@@ -377,6 +401,14 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
   function retirerPlan() { plan = null; ecrireLocal('mapmylan_plan', null); dessinerPlan(); }
 
   function dessinerZones() {
+    // En automatique : les zones calculées, sans poignées — elles suivent le parc.
+    if (auto) {
+      remplir(couches.zones, ...auto.zones.map(z => s('g', { class: 'zone-auto' },
+        s('rect', { x: z.x, y: z.y, width: z.width, height: z.height, rx: 26, fill: z.color, 'fill-opacity': 0.07, stroke: z.color, 'stroke-opacity': 0.55, 'stroke-width': 2.5, 'stroke-dasharray': TRAITS.dashed }),
+        s('text', { x: z.x + 28, y: z.y + 50, fill: z.color, 'font-size': 30, 'font-family': 'var(--sans)', 'font-weight': 600, text: z.name }),
+        s('text', { x: z.x + z.width - 28, y: z.y + 50, fill: 'var(--faint)', 'font-size': 24, 'font-family': 'var(--mono)', 'text-anchor': 'end', text: `${z.compte}` }))));
+      return;
+    }
     remplir(couches.zones, ...E.topology.zones.map(z => {
       const meta = metaZone(z);
       const couleur = z.color || 'var(--accent)';
@@ -566,7 +598,7 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
         if (ev.button === 2) { ev.preventDefault(); tire = d.id; glisse = null; marquerHalo(); return; }
         // En arborescence, les places sont calculées : on ne déplace pas un
         // nœud pour le voir revenir au relevé suivant. Le clic ouvre la fiche.
-        if (ev.button !== 0 || mode === 'arbre') return;
+        if (ev.button !== 0 || mode !== 'libre') return;
         glisse = { id: d.id, bouge: false };
         tire = null;
       });
@@ -747,10 +779,31 @@ export function carteTopologie(p, { agencement, surAgencement, choixAgencement }
   // Réactions à l'état
   p.suivre('devices', () => { placerLibres(); tout(); cadrerUneFois(); });
   p.suivre('topology', tout);
+  p.suivre('vlans', () => { if (mode === 'auto') { tout(); ajusterVue(); } });
+
+  // Garder en libre : les zones calculées deviennent de vraies zones (celles
+  // d'un précédent « Garder » sont remplacées, les autres restent), chaque
+  // appareil garde sa place, puis la carte passe en libre.
+  async function figer() {
+    if (!auto) return;
+    const zones = auto.zones, places = Object.entries(auto.positions).map(([id, q]) => ({ id, x: Math.round(q.x), y: Math.round(q.y) }));
+    try {
+      for (const z of E.topology.zones) if (metaZone(z).auto) await api.del(`/api/topology/zones/${z.id}`);
+      for (const z of zones) {
+        await api.post('/api/topology/zones', { name: z.name.slice(0, 80), color: z.color, x: Math.round(z.x), y: Math.round(z.y), width: Math.round(z.width), height: Math.round(z.height), notes: JSON.stringify({ auto: true, opacity: 0.07, strokeStyle: 'dashed' }) });
+      }
+      for (let i = 0; i < places.length; i += 1000) await api.post('/api/topology/positions', { positions: places.slice(i, i + 1000) });
+      libres = Object.fromEntries(places.map(q => [q.id, { x: q.x, y: q.y }]));
+      await rafraichirTopologie();
+      await rafraichirAppareils();
+      changerMode('libre');
+      toast(`${zones.length} zone${zones.length > 1 ? 's' : ''} enregistrée${zones.length > 1 ? 's' : ''} : déplace, renomme ou retaille-les à ta guise.`);
+    } catch (e) { toast(e.message, true); }
+  }
 
   placerLibres();
   selAgencement.value = mode;
-  info.textContent = mode === 'arbre' ? 'places calculées' : 'glisser pour déplacer';
+  peindreInfo();
   dessinerPlan();
   tout();
   transformer();

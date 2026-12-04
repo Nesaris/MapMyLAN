@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creneaux, plafond } from '../web/lib/creneaux.js';
 import { disposerEnArbre, courbeArbre } from '../web/lib/topologie-arbre.js';
+import { disposerParZones, vlanDe } from '../web/lib/topologie-auto.js';
 
 const H = 3_600_000;
 const iso = ms => new Date(ms).toISOString();
@@ -50,4 +51,30 @@ test('arborescence : racine rendue, courbe horizontale aux deux bouts, du père 
   assert.equal(courbeArbre({ x: 0, y: 0 }, { x: 100, y: 50 }, 10), 'M10 0C50 0 50 50 90 50');
   assert.equal(courbeArbre({ x: 100, y: 50 }, { x: 0, y: 0 }, 10), 'M10 0C50 0 50 50 90 50', 'le tracé part toujours de la gauche');
   assert.deepEqual(disposerEnArbre([]), { positions: {}, rattachements: {}, racine: null });
+});
+
+test('automatique : cœur du réseau en haut, une zone par VLAN, le reste par sous-réseau, sans chevauchement', () => {
+  const vlans = [{ id: 10, name: 'LAN', subnet: '192.168.10.0/24', color: '#1B2AFF' }, { id: 20, name: 'IoT', subnet: '192.168.20.0/24', color: '#10B981' }];
+  const d = (id, type, ip, extra = {}) => ({ id, type, ip, ...extra });
+  const parc = [
+    d('r', 'router', '192.168.10.1', { isMainRouter: true }), d('sw', 'switch', '192.168.10.2'), d('ap', 'ap', '192.168.10.3'),
+    d('nas', 'nas', '192.168.10.20'), d('pc', 'laptop', '192.168.10.40'), d('tel', 'phone', '192.168.10.41'),
+    d('cam', 'camera', '192.168.20.60'), d('lampe', 'iot', '192.168.20.61'), d('fiche', 'iot', '198.51.100.5', { vlan: 20 }),
+    d('autre', 'unknown', '172.16.4.9'), d('nu', 'unknown', ''),
+  ];
+  const { positions, zones } = disposerParZones(parc, vlans);
+  assert.deepEqual(zones.map(z => z.name), ['Cœur du réseau', 'VLAN 10 · LAN', 'VLAN 20 · IoT', 'Réseau 172.16.4.0/24', 'Sans adresse']);
+  assert.equal(Object.keys(positions).length, parc.length, 'chaque appareil a sa place');
+  const zoneDe = id => zones.find(z => { const q = positions[id]; return q.x > z.x && q.x < z.x + z.width && q.y > z.y && q.y < z.y + z.height; })?.name;
+  assert.equal(zoneDe('r'), 'Cœur du réseau'); assert.equal(zoneDe('ap'), 'Cœur du réseau');
+  assert.equal(zoneDe('nas'), 'VLAN 10 · LAN'); assert.equal(zoneDe('cam'), 'VLAN 20 · IoT');
+  assert.equal(zoneDe('fiche'), 'VLAN 20 · IoT', 'le VLAN de la fiche prime sur l’adresse');
+  assert.equal(vlanDe({ ip: '192.168.20.9' }, vlans).id, 20);
+  // Le serveur avant le poste, le poste avant le mobile.
+  assert.ok(positions.nas.x < positions.pc.x && positions.pc.x < positions.tel.x);
+  // Le cœur au-dessus de tout le reste ; aucune zone n'en chevauche une autre.
+  const coeur = zones[0];
+  for (const z of zones.slice(1)) assert.ok(z.y >= coeur.y + coeur.height);
+  for (const a of zones) for (const b of zones) if (a !== b) assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.name} / ${b.name}`);
+  assert.deepEqual(disposerParZones([], vlans), { positions: {}, zones: [] });
 });

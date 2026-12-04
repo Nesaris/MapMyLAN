@@ -105,6 +105,7 @@ const PICTOS = {
   // Les deux agencements de la carte. « libre » : des plaques posées où on
   // veut, reliées par des traits obliques. « arbre » : une racine et des
   // branches à angle droit — la forme même du dessin qu'ils produisent.
+  zones: '<rect x="2.5" y="3" width="19" height="6" rx="2"/><rect x="2.5" y="12" width="8.5" height="9" rx="2"/><rect x="13" y="12" width="8.5" height="9" rx="2"/>',
   libre: '<rect x="3" y="4" width="5" height="4.4" rx="1.5"/><rect x="15.5" y="8" width="5" height="4.4" rx="1.5"/><rect x="7" y="15.4" width="5" height="4.4" rx="1.5"/><path d="M8.2 7.1 15.4 10M15.8 12.6 11.9 15.5"/>',
   arbre: '<rect x="2.5" y="9.6" width="5" height="4.8" rx="1.5"/><rect x="16.5" y="3.6" width="5" height="4.4" rx="1.5"/><rect x="16.5" y="15.6" width="5" height="4.4" rx="1.5"/><path d="M7.5 12h4.6V5.8h4.4M12.1 12v5.8h4.4"/>',
   air: '<g transform="translate(0.0 -1.11)"><path d="M8.6 13.6a4.8 4.8 0 0 1 6.8 0M5.6 10.4a9 9 0 0 1 12.8 0"/><circle cx="12" cy="17.4" r="1.1" fill="currentColor" stroke="none"/></g>',
@@ -292,7 +293,7 @@ export function btn({ solid, icone: nom, onclick, disabled, title, style, classe
 /** Sélecteur de vue — carte, tableau, trafic. */
 export function vues(items) {
   return h('div', { class: 'views' }, items.map(v => h('button', {
-    class: v.on ? 'view on' : 'view', type: 'button', onclick: v.onclick, 'aria-pressed': String(!!v.on),
+    class: v.on ? 'view on' : 'view', type: 'button', onclick: v.onclick, 'aria-pressed': String(!!v.on), title: v.titre,
   }, v.icone ? ic(v.icone, 14) : null, v.libelle)));
 }
 
