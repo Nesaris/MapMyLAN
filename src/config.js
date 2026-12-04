@@ -1,9 +1,11 @@
 // Configuration de MapMyLAN, lue et validée une fois au démarrage. Les
 // variables SOCLE_* (comptes, relais, clé maîtresse) sont lues par le socle.
 // Une valeur fausse arrête le processus avec la liste complète des erreurs.
+import fs from 'node:fs';
 import { lireConfig } from '../socle/src/index.js';
 
-export const VERSION = '2.7.1';
+// La version est celle de package.json : un seul endroit à changer.
+export const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 const CIDR = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\/(?:[0-9]|[12]\d|3[0-2])$/;
 // Un nom d'interface Linux : quinze caractères au plus, jamais d'espace.
