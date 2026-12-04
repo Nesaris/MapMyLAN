@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.10.0",
+    "date": "2026-12-04",
+    "points": [
+      "Codes d’erreur : chaque message d’erreur porte un code court, à copier, qui désigne l’endroit du code qui a refusé ; une erreur interne porte aussi une référence retrouvable dans le journal. « Signaler » préremplit le formulaire avec le service, la version, le code, la référence et la route : la correction va droit à la ligne.",
+      "Toutes les gammes du Hub, Lavande et Exploitation comprises."
+    ]
+  },
+  {
     "version": "2.9.0",
     "date": "2026-12-04",
     "points": [

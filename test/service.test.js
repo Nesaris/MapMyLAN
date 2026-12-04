@@ -754,7 +754,7 @@ test('thème : la page porte celui de SOCLE_THEME, posé par la page Thème du H
   } finally { await x.arreter(); }
   await assert.rejects(() => lancer({ SOCLE_THEME: 'clair' }), /SOCLE_THEME/);
   const lire = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-  assert.match(lire('deploy/compose.hub.yml'), /^ {6}SOCLE_THEME: "\{\{hub\.theme\}\}"$/m);
+  assert.match(lire('deploy/compose.hub.yml'), /^ {6}SOCLE_THEME: "\{\{hub\.apparence\}\}"$/m);
   assert.match(lire('deploy/compose.hub.yml'), /^ {6}SOCLE_DISPOSITION: "\{\{hub\.disposition\}\}"$/m);
   const manifeste = JSON.parse(lire('hub.json'));
   assert.equal(manifeste.config.find(c => c.key === 'SOCLE_THEME'), undefined, 'le thème ne se règle plus dans la configuration du service');
